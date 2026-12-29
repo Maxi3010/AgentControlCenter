@@ -79,7 +79,7 @@ def claude(path, label):
         if row.get("type")!="assistant": continue
         m=msg.get("id")
         u=as_dict(msg.get("usage"))
-        if isinstance(m,str) and u:
+        if isinstance(m,str):
             values={k:num(u.get(k)) for k in ("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens")}
             previous=usage.get(m,{})
             usage[m]={k: max(x for x in (v,previous.get(k)) if x is not None) if v is not None or previous.get(k) is not None else None for k,v in values.items()}
@@ -98,6 +98,7 @@ def claude(path, label):
             "output":sum_field("output_tokens"),"cache_read":sum_field("cache_read_input_tokens"),
             "cache_write":sum_field("cache_creation_input_tokens"),
             "tools":dict(Counter(tools.values())),"last_tool":last,"trace":list(calls.values())[-30:],"partial":partial,
+            "usage_complete":{k: bool(usage) and all(v.get(field) is not None for v in usage.values()) for k,field in (("input","input_tokens"),("output","output_tokens"),("cache_read","cache_read_input_tokens"),("cache_write","cache_creation_input_tokens"))},
             "basis":"Observed unique assistant messages; Claude input excludes cache buckets"}
 def codex(path,label):
     total={}; tools={}; calls={}; last=None; partial=False

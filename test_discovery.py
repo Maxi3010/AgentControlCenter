@@ -55,9 +55,10 @@ class DiscoveryTests(unittest.TestCase):
     def test_http_discovery(self):
         path=self.write("good.jsonl",self.workspace)
         with path.open("a") as f:
-            f.write(json.dumps({"type":"assistant","message":{"id":"m","usage":{"input_tokens":42},"content":[{"type":"text","text":"PRIVATE_FIXTURE"}]}})+"\n")
+            f.write(json.dumps({"type":"assistant","message":{"id":"m","usage":{"input_tokens":42,"cache_read_input_tokens":3,"cache_creation_input_tokens":2,"output_tokens":5},"content":[{"type":"text","text":"PRIVATE_FIXTURE"}]}})+"\n")
         sources=sd.DiscoverySources({"claude":[],"codex":[],"hermes":[]},self.workspace,{"claude":self.logs})
-        server=ThreadingHTTPServer(("127.0.0.1",0),app.handler(self.root/"events.jsonl",sources,"fixture-token"))
+        rates={"claude":{"input_uncached":1,"cache_read":1,"cache_write":1,"output":1}}
+        server=ThreadingHTTPServer(("127.0.0.1",0),app.handler(self.root/"events.jsonl",sources,"fixture-token",rates))
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
         url=f"http://127.0.0.1:{server.server_port}/api/state"
@@ -65,7 +66,11 @@ class DiscoveryTests(unittest.TestCase):
             raw=r.read().decode()
         self.assertNotIn("PRIVATE_FIXTURE",raw)
         self.assertNotIn(str(self.workspace),raw)
-        self.assertEqual(json.loads(raw)["telemetry"][0]["input"],42)
+        data=json.loads(raw)
+        self.assertEqual(data["telemetry"][0]["input"],42)
+        self.assertEqual(data["usage"]["sessions"][0]["buckets"]["input_uncached"],42)
+        self.assertAlmostEqual(data["usage"]["providers"][0]["estimate_usd"],0.000052)
+        self.assertIn("claude",data["discovery"])
 
     def test_strict_cwd_rejects_noncanonical_metadata(self):
         self.write("noncanonical.jsonl", str(self.workspace)+"/link/..")

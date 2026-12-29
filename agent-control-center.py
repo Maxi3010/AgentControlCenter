@@ -11,6 +11,7 @@ from pathlib import Path
 import stat
 from telemetry import collect
 from source_discovery import DiscoverySources
+from usage import load_rates, usage_view
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -81,7 +82,7 @@ def read_state(path):
             continue
     return {"events": result[-MAX_EVENTS:], "latest": {e["role"]: e for e in result}, "truncated": truncated}
 
-def handler(path, sources, token):
+def handler(path, sources, token, rates=None):
     page = Path(__file__).with_suffix(".html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -96,7 +97,8 @@ def handler(path, sources, token):
                     self.send_error(401, "Local access token required")
                     return
                 try:
-                    data = read_state(path) | {"telemetry": collect(sources() if callable(sources) else sources)}
+                    telemetry = collect(sources() if callable(sources) else sources)
+                    data = read_state(path) | {"telemetry": telemetry, "usage": usage_view(telemetry, rates or {})}
                     if isinstance(sources, DiscoverySources):
                         data["discovery"] = sources.status
                     self.respond(json.dumps(data).encode(), "application/json")
@@ -132,6 +134,7 @@ def main():
     run.add_argument("command", nargs=argparse.REMAINDER)
     serve = sub.add_parser("serve", help="Start a local read-only dashboard")
     serve.add_argument("--port", type=int, default=8766)
+    serve.add_argument("--rates", type=Path, help="Optional JSON rate configuration, USD per million tokens")
     for provider in ("claude", "codex"):
         serve.add_argument("--"+provider+"-log", type=Path, action="append", default=[])
     serve.add_argument("--discover-workspace", type=Path, help="Opt in to exact-workspace session discovery")
@@ -159,11 +162,12 @@ def main():
             return code if code >= 0 else 128-code
         if not 1024 <= args.port <= 65535:
             parser.error("port must be 1024–65535")
+        rates=load_rates(args.rates)
         token = secrets.token_urlsafe(32)
         sources = {"claude":args.claude_log,"codex":args.codex_log,"hermes":args.hermes_db}
         if args.discover_workspace is not None:
             sources = DiscoverySources(sources, args.discover_workspace, {"claude":args.claude_root,"codex":args.codex_root})
-        with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.state, sources, token)) as server:
+        with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.state, sources, token, rates)) as server:
             print(f"http://127.0.0.1:{args.port}/#token={token}", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
