@@ -27,3 +27,13 @@ python3 -m unittest -v
 ```
 
 Die Weboberfläche lauscht nur lokal und nimmt keine Schreibbefehle an. Nur künstliche Testdaten im Repository. Details und Beispiele in der [englischen Dokumentation](README.md).
+
+### Automatische Sitzungserkennung
+
+Optional `serve --discover-workspace /pfad/zum/projekt` verwenden. Nur exakt passende cwd-Metadaten werden berücksichtigt. `--claude-root` und `--codex-root` ändern die lokalen Suchordner. Die Suche ist begrenzt; keine Prompts, Rohpfade oder Uploads.
+
+### Token-Ansicht und optionale USD-Schätzung
+
+Claude zählt Cache-Buckets separat; bei Codex ist Cache-Read im Input enthalten und wird subtrahiert. Hermes hat ungeklärte Cache-Überlappung, daher keine vergleichbare Input-Gesamtsumme oder Kostenschätzung. Fehlende Werte bleiben unbekannt. Die Summen umfassen nur ausgewählte Sessions; überlappende Exporte können Werte doppelt zählen. Begrenzte Logfenster werden markiert, Schätzungen unterdrückt. Keine historischen Zeitreihen aus kumulativen Snapshots.
+
+`serve --rates /pfad/zu/rates.json` aktiviert optional selbst konfigurierte USD-Tarife pro Million Tokens (Beispiel mit fiktiven Preisen siehe englische README). Keine Standardpreise, keine Netzanfrage, kein API-Zugriff. Die Schätzung ist ein hypothetisches Listenpreis-Äquivalent, keine tatsächliche Rechnung, Abokosten oder Quote. Sie ist nur bei vollständigen, eindeutigen Daten und Tarifen verfügbar; gemischte Modelle benötigen gegebenenfalls getrennte Auswertungen.

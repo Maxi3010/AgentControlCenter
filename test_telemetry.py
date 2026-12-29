@@ -33,6 +33,15 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(r["output"],10)
         self.assertEqual(r["trace"][0]["target"],".md file")
         self.assertNotIn("Patient-Mayer",json.dumps(r))
+    def test_claude_missing_usage_message_is_incomplete_but_duplicate_is_deduped(self):
+        values={"input_tokens":10,"output_tokens":4,"cache_read_input_tokens":7,"cache_creation_input_tokens":2}
+        def row(id,u): return {"type":"assistant","message":{"id":id,"usage":u}}
+        r=claude(self.write("test.jsonl",[row("a",values),row("a",{}),row("b",{})]),"Synthetic")
+        self.assertEqual(r["input"],10)
+        self.assertFalse(r["usage_complete"]["input"])
+        r=claude(self.write("test.jsonl",[row("a",values),row("a",{})]),"Synthetic")
+        self.assertTrue(r["usage_complete"]["input"])
+
     def test_codex_cumulative_not_added(self):
         def row(n): return {"type":"event_msg","payload":{"type":"token_count","info":{
              "total_token_usage":{"input_tokens":n,"output_tokens":5,"cached_input_tokens":3}}}}

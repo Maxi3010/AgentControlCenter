@@ -4,6 +4,7 @@ import json
 import sqlite3
 import re
 from collections import Counter
+from source_discovery import Discovered, open_regular, open_verified
 
 MAX_BYTES=12*1024*1024
 MAX_LINE=512*1024
@@ -14,16 +15,18 @@ def num(value):
     return value if type(value) is int and 0 <= value <= 10**12 else None
 def as_dict(v): return v if isinstance(v,dict) else {}
 def parse_file(path):
-    path=Path(path).expanduser()
-    if not path.is_file(): raise ValueError("Source unavailable")
-    with path.open("rb") as f:
+    with (open_verified(path) if isinstance(path, Discovered) else open_regular(path)) as f:
         length=f.seek(0,2)
         truncated=length>MAX_BYTES
         if truncated:
             start=length-MAX_BYTES
             f.seek(start-1)
             previous=f.read(1)
-            if previous!=b"\n": f.readline()
+            if previous!=b"\n":
+                skipped = f.readline(MAX_BYTES)
+                if not skipped.endswith(b"\n"):
+                    yield {},True
+                    return
         else: f.seek(0)
         data=f.read(MAX_BYTES)
     if truncated: yield {},True
@@ -76,7 +79,7 @@ def claude(path, label):
         if row.get("type")!="assistant": continue
         m=msg.get("id")
         u=as_dict(msg.get("usage"))
-        if isinstance(m,str) and u:
+        if isinstance(m,str):
             values={k:num(u.get(k)) for k in ("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens")}
             previous=usage.get(m,{})
             usage[m]={k: max(x for x in (v,previous.get(k)) if x is not None) if v is not None or previous.get(k) is not None else None for k,v in values.items()}
@@ -95,6 +98,7 @@ def claude(path, label):
             "output":sum_field("output_tokens"),"cache_read":sum_field("cache_read_input_tokens"),
             "cache_write":sum_field("cache_creation_input_tokens"),
             "tools":dict(Counter(tools.values())),"last_tool":last,"trace":list(calls.values())[-30:],"partial":partial,
+            "usage_complete":{k: bool(usage) and all(v.get(field) is not None for v in usage.values()) for k,field in (("input","input_tokens"),("output","output_tokens"),("cache_read","cache_read_input_tokens"),("cache_write","cache_creation_input_tokens"))},
             "basis":"Observed unique assistant messages; Claude input excludes cache buckets"}
 def codex(path,label):
     total={}; tools={}; calls={}; last=None; partial=False

@@ -34,13 +34,33 @@ class HTTPTests(unittest.TestCase):
             d=json.load(r)
         self.assertEqual(d["latest"]["dot"]["task"],"Synthetic task")
         self.assertEqual(d["telemetry"],[])
+        self.assertEqual(d["usage"],{"sessions":[],"providers":[]})
     def test_local_host_only_and_charts_present(self):
         with self.assertRaises(HTTPError) as ctx:
             urlopen(Request(self.url,headers={"Host":"invalid.example"}))
         self.assertEqual(ctx.exception.code,403)
         with urlopen(self.url) as r:
-            self.assertIn(b"chartView",r.read())
+            page=r.read()
+            self.assertIn(b"chartView",page)
+            self.assertIn(b"usage-providers",page)
             self.assertIn("frame-ancestors",r.headers["Content-Security-Policy"])
+    def test_usage_view_for_selected_synthetic_source(self):
+        path=Path(self.temp.name)/"claude.jsonl"
+        usage={"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":30,"cache_creation_input_tokens":10}
+        path.write_text(json.dumps({"type":"assistant","message":{"id":"m1","usage":usage}})+"\n")
+        rates={"claude":{"input_uncached":2,"output":10,"cache_read":0.2,"cache_write":3}}
+        server=ThreadingHTTPServer(("127.0.0.1",0),app.handler(Path(self.temp.name)/"missing.jsonl",{"claude":[path]},"synthetic",rates))
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            url=f"http://127.0.0.1:{server.server_port}/api/state"
+            with urlopen(Request(url,headers={"Authorization":"Bearer synthetic"})) as response:
+                data=json.load(response)
+            self.assertAlmostEqual(data["usage"]["sessions"][0]["estimate_usd"],0.000436)
+            self.assertEqual(data["usage"]["providers"][0]["buckets"]["input_uncached"],100)
+            self.assertNotIn(str(path),json.dumps(data))
+        finally:
+            server.shutdown()
+            server.server_close()
     def test_record_validation_and_log_boundary(self):
         state=Path(self.temp.name)/"state.jsonl"
         with self.assertRaises(ValueError): app.record(state,"dot","bad\nline","done","demo")
