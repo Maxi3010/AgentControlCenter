@@ -97,10 +97,14 @@ def handler(path, sources, token, rates=None):
                     self.send_error(401, "Local access token required")
                     return
                 try:
-                    telemetry = collect(sources() if callable(sources) else sources)
-                    data = read_state(path) | {"telemetry": telemetry, "usage": usage_view(telemetry, rates or {})}
                     if isinstance(sources, DiscoverySources):
-                        data["discovery"] = sources.status
+                        selected, discovery_status = sources.snapshot()
+                    else:
+                        selected, discovery_status = (sources() if callable(sources) else sources), None
+                    telemetry = collect(selected)
+                    data = read_state(path) | {"telemetry": telemetry, "usage": usage_view(telemetry, rates or {})}
+                    if discovery_status is not None:
+                        data["discovery"] = discovery_status
                     self.respond(json.dumps(data).encode(), "application/json")
                 except (OSError, ValueError):
                     self.send_error(500, "Could not read agent state")

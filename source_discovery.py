@@ -156,6 +156,9 @@ class DiscoverySources:
         self.status = {}
 
     def __call__(self):
+        return self.snapshot()[0]
+
+    def snapshot(self):
         with self._lock:
             now = time.monotonic()
             if now >= self._expires:
@@ -181,4 +184,4 @@ class DiscoverySources:
                     if len(selected) >= 12:
                         break
                 merged[provider] = selected
-            return merged
+            return merged, {provider: dict(status) for provider,status in self.status.items()}

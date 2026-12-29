@@ -95,6 +95,20 @@ class DiscoveryTests(unittest.TestCase):
         for p in self.logs.iterdir(): p.unlink()
         (self.logs/"late.jsonl").write_text(("{}"+chr(10))*sd.MAX_HEADER_LINES+json.dumps({"cwd":str(self.workspace)}))
         self.assertEqual(sd.discover(self.logs,self.workspace,"claude"),[])
+    def test_snapshot_status_stays_with_its_source_selection(self):
+        self.write("one.jsonl",self.workspace)
+        self.write("two.jsonl",self.workspace)
+        sources=sd.DiscoverySources({"claude":[]},self.workspace,{"claude":self.logs})
+        with patch.object(sd,"MAX_CANDIDATES",1):
+            selected, status=sources.snapshot()
+        self.assertTrue(status["claude"]["partial"])
+        sources._expires=0
+        new_selected, new_status=sources.snapshot()
+        self.assertEqual(len(selected["claude"]),1)
+        self.assertEqual(len(new_selected["claude"]),2)
+        self.assertTrue(status["claude"]["partial"])
+        self.assertFalse(new_status["claude"]["partial"])
+
     def test_ttl_and_refresh(self):
         sources=sd.DiscoverySources({"claude":[]},self.workspace,{"claude":self.logs})
         self.assertEqual(sources()["claude"],[])
