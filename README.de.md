@@ -27,3 +27,7 @@ python3 -m unittest -v
 ```
 
 Die Weboberfläche lauscht nur lokal und nimmt keine Schreibbefehle an. Nur künstliche Testdaten im Repository. Details und Beispiele in der [englischen Dokumentation](README.md).
+
+### Automatische Sitzungserkennung
+
+Optional `serve --discover-workspace /pfad/zum/projekt` verwenden. Nur exakt passende cwd-Metadaten werden berücksichtigt. `--claude-root` und `--codex-root` ändern die lokalen Suchordner. Die Suche ist begrenzt; keine Prompts, Rohpfade oder Uploads.

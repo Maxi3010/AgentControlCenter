@@ -52,3 +52,9 @@ Loopback-only read-only HTTP UI with Host validation and a per-run access token;
 - [OpenAI Codex](https://github.com/openai/codex)
 - [Nous Research Hermes Agent](https://github.com/NousResearch/hermes-agent)
 - [CCAM](https://github.com/hoangsonww/Claude-Code-Agent-Monitor), interface inspiration only.
+
+### Automatic workspace discovery (opt-in)
+
+Use `serve --discover-workspace /path/to/workspace` to discover recent Claude and Codex session logs with exactly matching cwd metadata. Optional `--claude-root` and `--codex-root` override the default local roots. Explicit log flags remain available and deduplicated. Scans are capped at 3,000 entries, 1,000 candidate files, 10 levels, 64 KiB / 16 header records, five recent sessions per provider, and refreshed at most every 10 seconds. Only regular files without symlinks are read; metadata is checked again on open. No prompts, raw paths or session data are uploaded.
+
+Within the bounded scan, recent entries are preferred. The authenticated API exposes a per-provider partial flag if a traversal budget is exhausted; results are not exhaustive on very large trees.

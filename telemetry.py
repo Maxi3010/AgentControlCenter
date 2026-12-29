@@ -4,6 +4,7 @@ import json
 import sqlite3
 import re
 from collections import Counter
+from source_discovery import Discovered, open_regular, open_verified
 
 MAX_BYTES=12*1024*1024
 MAX_LINE=512*1024
@@ -14,16 +15,18 @@ def num(value):
     return value if type(value) is int and 0 <= value <= 10**12 else None
 def as_dict(v): return v if isinstance(v,dict) else {}
 def parse_file(path):
-    path=Path(path).expanduser()
-    if not path.is_file(): raise ValueError("Source unavailable")
-    with path.open("rb") as f:
+    with (open_verified(path) if isinstance(path, Discovered) else open_regular(path)) as f:
         length=f.seek(0,2)
         truncated=length>MAX_BYTES
         if truncated:
             start=length-MAX_BYTES
             f.seek(start-1)
             previous=f.read(1)
-            if previous!=b"\n": f.readline()
+            if previous!=b"\n":
+                skipped = f.readline(MAX_BYTES)
+                if not skipped.endswith(b"\n"):
+                    yield {},True
+                    return
         else: f.seek(0)
         data=f.read(MAX_BYTES)
     if truncated: yield {},True
