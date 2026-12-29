@@ -8,3 +8,6 @@ __pycache__/
 *.sqlite*
 *.log
 .venv/
+*.db-wal
+*.db-shm
+*.db-journal

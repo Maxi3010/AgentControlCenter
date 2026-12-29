@@ -59,8 +59,10 @@ def read_state(path):
         fcntl.flock(stream, fcntl.LOCK_SH)
         truncated = info.st_size > MAX_FILE
         if truncated:
-            stream.seek(-MAX_FILE, os.SEEK_END)
-            stream.readline()
+            start=info.st_size-MAX_FILE
+            stream.seek(start-1)
+            if stream.read(1)!=b"\n":
+                stream.readline()
         lines = stream.read(MAX_FILE).splitlines()
     result = []
     for line in lines:

@@ -17,11 +17,16 @@ def parse_file(path):
     path=Path(path).expanduser()
     if not path.is_file(): raise ValueError("Source unavailable")
     with path.open("rb") as f:
-        truncated=f.seek(0,2)>MAX_BYTES
+        length=f.seek(0,2)
+        truncated=length>MAX_BYTES
         if truncated:
-            f.seek(-MAX_BYTES,2); f.readline()
+            start=length-MAX_BYTES
+            f.seek(start-1)
+            previous=f.read(1)
+            if previous!=b"\n": f.readline()
         else: f.seek(0)
         data=f.read(MAX_BYTES)
+    if truncated: yield {},True
     for line in data.splitlines():
         if len(line)>MAX_LINE:
             yield {},True
@@ -136,8 +141,8 @@ def collect(sources):
         for i,path in enumerate(paths[:12],1):
             label=f"Session {i}"
             try:
-                rows=hermes(path,label) if provider=="hermes" else [globals()[provider](path,label)]
+                rows=hermes(path,label) if provider=="hermes" else [{"claude":claude,"codex":codex}[provider](path,label)]
                 results.extend(rows)
-            except (OSError,ValueError,sqlite3.Error,RecursionError):
+            except (OSError,ValueError,sqlite3.Error,RuntimeError,KeyError):
                 results.append({"provider":provider,"session":label,"error":"Unavailable or unsupported source"})
     return results

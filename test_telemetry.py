@@ -2,6 +2,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from telemetry import claude,codex,hermes,collect
 
@@ -52,6 +53,21 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual((r["input"],r["output"],r["tools"]), (12,6,{"reported tool calls":4}))
         self.assertNotIn("PRIVATE TITLE",json.dumps(r))
         self.assertEqual(before,db.read_bytes())
+    def test_invalid_home_does_not_break_other_source(self):
+        p=self.write("good.jsonl",[{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":11}}}])
+        rows=collect({"claude":[Path("~invaliduserxyz/log"),p]})
+        self.assertIn("error",rows[0])
+        self.assertEqual(rows[1]["input"],11)
+    def test_tail_exact_line_boundary_and_empty_partial(self):
+        row=json.dumps({"type":"assistant","message":{"id":"m1","usage":{"input_tokens":11}}})+"\n"
+        p=self.root/"tail.jsonl";p.write_text("garbage\n"+row)
+        with patch("telemetry.MAX_BYTES",len(row)):
+            got=claude(p,"Session")
+            self.assertEqual(got["input"],11)
+            self.assertTrue(got["partial"])
+        p.write_text("x"*100)
+        with patch("telemetry.MAX_BYTES",10):
+            self.assertTrue(claude(p,"Session")["partial"])
     def test_unavailable_source_isolated(self):
         r=collect({"claude":[self.root/"missing"]})
         self.assertIn("error",r[0])
